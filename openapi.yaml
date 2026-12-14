@@ -1,0 +1,307 @@
+openapi: 3.1.0
+info:
+  title: GraniteDB Server API
+  version: 1.0.0
+  description: HTTP API for querying and mutating a GraniteDB graph.
+servers:
+  - url: /
+paths:
+  /query:
+    post:
+      operationId: prepareQuery
+      summary: Execute a query and create a result cursor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Query' }
+            example:
+              type: match
+              pattern:
+                - type: pattern
+                  nodes: [{label: Person, bind: person}]
+      responses:
+        '200':
+          description: Cursor and result metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueryStarted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /query/{cursor}:
+    get:
+      operationId: readQueryBatch
+      summary: Read the next batch of query results
+      parameters:
+        - name: cursor
+          in: path
+          required: true
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: Number of rows (1–1000; default 100)
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+      responses:
+        '200':
+          description: Result batch; end is true for the final batch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueryBatch' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { description: Cursor not found or expired }
+  /ai:
+    post:
+      operationId: generateQuery
+      summary: Generate a query object (via the AI service, OpenAI-compatible chat completions) that can be sent to /query
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AIRequest' }
+            example:
+              message: Find all people named John
+      responses:
+        '200':
+          description: Validated query object, ready as the body of POST /query
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Query' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502':
+          description: AI service (OpenAI-compatible chat completions) request failed or returned an invalid query
+          content:
+            text/plain:
+              schema: { type: string }
+  /mutate:
+    put:
+      operationId: mutateGraph
+      summary: Apply a graph mutation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Mutation' }
+      responses:
+        '200':
+          description: Mutation counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MutationResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /labels:
+    get:
+      operationId: listLabels
+      summary: List registered node and edge labels
+      responses:
+        '200':
+          description: Registered labels
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Labels' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    put:
+      operationId: registerLabels
+      summary: Register node and edge labels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Labels' }
+      responses:
+        '200': { description: Labels registered }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    delete:
+      operationId: unregisterLabels
+      summary: Unregister node and edge labels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Labels' }
+      responses:
+        '200': { description: Labels unregistered }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+components:
+  responses:
+    BadRequest:
+      description: Invalid request body or query parameter
+      content:
+        text/plain:
+          schema: { type: string }
+    ServerError:
+      description: Internal server error
+      content:
+        text/plain:
+          schema: { type: string }
+  schemas:
+    AIRequest:
+      type: object
+      properties:
+        message: { type: string, description: Natural-language question about the graph }
+      required: [message]
+    Query:
+      type: object
+      description: Recursive query expression. Types include match, join, left_join, anti_join, union, intersect, diff, filter, project, rename, distinct and map.
+      properties:
+        type: { type: string, enum: [match, join, left_join, anti_join, union, intersect, diff, filter, project, rename, distinct, map] }
+        pattern: { type: array, items: { $ref: '#/components/schemas/Pattern' } }
+        left: { $ref: '#/components/schemas/Query' }
+        right: { $ref: '#/components/schemas/Query' }
+        input: { $ref: '#/components/schemas/Query' }
+        where: { $ref: '#/components/schemas/Expr' }
+        vars: { type: array, items: { type: string } }
+        old: { type: string }
+        new: { type: string }
+        source: { $ref: '#/components/schemas/Query' }
+        mapping: { $ref: '#/components/schemas/Mapping' }
+      required: [type]
+    Mapping:
+      type: object
+      properties:
+        pattern: { $ref: '#/components/schemas/Pattern' }
+        expressions: { type: array, items: { $ref: '#/components/schemas/Expr' } }
+      required: [pattern, expressions]
+    Expr:
+      type: object
+      description: Expression types var, lit, field, eq, neq, lt, lte, gt, gte, and, or and not.
+      properties:
+        type: { type: string, enum: [var, lit, field, eq, neq, lt, lte, gt, gte, and, or, not] }
+        name: { type: string }
+        value: { type: [string, number, boolean, 'null'] }
+        field: { type: string, enum: [value, label, from, to] }
+        left: { $ref: '#/components/schemas/Expr' }
+        right: { $ref: '#/components/schemas/Expr' }
+        inner: { $ref: '#/components/schemas/Expr' }
+      required: [type]
+    Pattern:
+      type: object
+      description: Pattern type is pattern (nodes/edges/path_edges), node, edge or path_edge.
+      properties:
+        type: { type: string, enum: [pattern, node, edge, path_edge] }
+        nodes: { type: array, items: { $ref: '#/components/schemas/Node' } }
+        edges: { type: array, items: { $ref: '#/components/schemas/Edge' } }
+        path_edges: { type: array, items: { $ref: '#/components/schemas/PathEdge' } }
+        label: { type: string }
+        bind: { type: string }
+        value: { type: [string, number, boolean, 'null'] }
+        from: { $ref: '#/components/schemas/Node' }
+        to: { $ref: '#/components/schemas/Node' }
+        path: { $ref: '#/components/schemas/Path' }
+        options: { $ref: '#/components/schemas/PathOptions' }
+      required: [type]
+    Node:
+      type: object
+      properties:
+        label: { type: string }
+        bind: { type: string }
+        value: { type: [string, number, boolean, 'null'] }
+      required: [label]
+    Edge:
+      type: object
+      properties:
+        from: { $ref: '#/components/schemas/Node' }
+        label: { type: string }
+        to: { $ref: '#/components/schemas/Node' }
+        bind: { type: string }
+      required: [from, label, to]
+    PathEdge:
+      type: object
+      properties:
+        from: { $ref: '#/components/schemas/Node' }
+        to: { $ref: '#/components/schemas/Node' }
+        path: { $ref: '#/components/schemas/Path' }
+        bind: { type: string }
+        options: { $ref: '#/components/schemas/PathOptions' }
+      required: [from, to, path, bind, options]
+    PathOptions:
+      type: object
+      properties:
+        traversal: { type: integer }
+      required: [traversal]
+    Path:
+      type: object
+      description: Path expression types step, through, seq, alt and repeat.
+      properties:
+        type: { type: string, enum: [step, through, seq, alt, repeat] }
+        label: { type: string }
+        edge: { type: string }
+        node: { type: string }
+        steps: { type: array, items: { $ref: '#/components/schemas/Path' } }
+        options: { type: array, items: { $ref: '#/components/schemas/Path' } }
+        inner: { $ref: '#/components/schemas/Path' }
+        min: { type: integer }
+        max: { type: integer }
+      required: [type]
+    Mutation:
+      type: object
+      description: Mutation types insert, insert_from, delete, rewrite and contract.
+      properties:
+        type: { type: string, enum: [insert, insert_from, delete, rewrite, contract] }
+        pattern: { $ref: '#/components/schemas/Pattern' }
+        source: { $ref: '#/components/schemas/Query' }
+        targets: { type: array, items: { type: string } }
+        detach: { type: boolean }
+        lhs: { $ref: '#/components/schemas/Pattern' }
+        rhs: { $ref: '#/components/schemas/Pattern' }
+        match: { $ref: '#/components/schemas/Pattern' }
+        into: { $ref: '#/components/schemas/Node' }
+      required: [type]
+    Labels:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              type: { type: string, enum: [string, int, float, bool] }
+            required: [name, type]
+        edges:
+          type: array
+          items: { type: string }
+    QueryStarted:
+      type: object
+      properties:
+        cursor: { type: string }
+        pattern: { $ref: '#/components/schemas/Pattern' }
+        schema: { type: array, items: { $ref: '#/components/schemas/VariableDeclaration' } }
+      required: [cursor, pattern, schema]
+    VariableDeclaration:
+      type: object
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [node, edge, path] }
+        label: { type: string }
+        type: { type: string, enum: [string, int, float, bool] }
+      required: [name, kind]
+    QueryBatch:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: { $ref: '#/components/schemas/BindingValue' }
+        end: { type: boolean }
+      required: [rows, end]
+    BindingValue:
+      type: object
+      properties:
+        type: { type: string, enum: [node, edge, path, lit] }
+        label: { type: string }
+        value: { type: [string, number, boolean, 'null'] }
+        from: { $ref: '#/components/schemas/Node' }
+        to: { $ref: '#/components/schemas/Node' }
+        edges: { type: array, items: { $ref: '#/components/schemas/Edge' } }
+      required: [type]
+    MutationResult:
+      type: object
+      properties:
+        nodes_created: { type: integer }
+        nodes_deleted: { type: integer }
+        edges_created: { type: integer }
+        edges_deleted: { type: integer }

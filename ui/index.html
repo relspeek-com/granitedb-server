@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="ui.title">GraniteDB — Graph viewer</title>
+  <script>(function(){try{var v=localStorage.getItem('granite.theme');var t=(v==='light'||v==='dark'||v==='auto')?v:'auto';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/ui/style.css" />
+</head>
+<body>
+  <header>
+    <h1>GraniteDB <span class="muted" data-i18n="ui.header.sub">· graph viewer</span></h1>
+    <div class="header-right">
+      <div class="lang" role="group" aria-label="Language">
+        <button id="lang-btn-cs" class="lang-btn" type="button" data-lang="cs" aria-pressed="true">CS</button>
+        <button id="lang-btn-en" class="lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button id="theme-toggle" class="theme-toggle" type="button" data-theme="auto"
+        aria-label="Theme" data-i18n-aria="ui.theme.aria">Auto</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="graph-wrap">
+      <div id="graph"></div>
+      <div id="empty-msg">
+        <ol class="onboarding">
+          <li data-i18n="ui.onboard.1">Describe your query (AI) or write a Query JSON in the right panel</li>
+          <li data-i18n="ui.onboard.2">Run the query (in the AI section it runs automatically after creation)</li>
+          <li data-i18n="ui.onboard.3">Click a node — its details appear in the right panel; "← Back to query" returns</li>
+        </ol>
+      </div>
+      <section id="legend" class="legend"></section>
+      <div id="toolbar">
+        <span id="subnav" hidden>
+          <button id="sub-prev" type="button" aria-label="Previous subgraph" data-i18n-aria="ui.sub.prev.aria" data-i18n-title="ui.sub.prev.aria">‹</button>
+          <select id="subgraph-select" aria-label="Subgraphs" data-i18n-aria="ui.sub.select.aria"></select>
+          <button id="sub-next" type="button" aria-label="Next subgraph" data-i18n-aria="ui.sub.next.aria" data-i18n-title="ui.sub.next.aria">›</button>
+        </span>
+        <input id="filter" type="search" data-i18n-placeholder="ui.filter.placeholder" placeholder="Filter nodes…" />
+        <span id="counts" class="muted" aria-live="polite"></span>
+        <button id="btn-physics" type="button" disabled
+          data-i18n="ui.graph.btn.pause" data-i18n-title="ui.graph.btn.pause.title"
+          data-i18n-aria="ui.graph.btn.pause.aria"
+          title="Pauses the physics simulation and node stabilization"
+          aria-label="Pause node stabilization">⏸ Pause layout</button>
+        <button id="btn-mermaid" type="button"
+          data-i18n="ui.graph.btn.export" data-i18n-title="ui.graph.btn.export.title"
+          data-i18n-aria="ui.graph.btn.export.aria"
+          title="Copies the currently visible graph as Mermaid to the clipboard"
+          aria-label="Copy graph as Mermaid">Copy Mermaid</button>
+        <span class="muted hint" data-i18n="ui.toolbar.hint">click = detail · double-click = expand neighborhood</span>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <section class="view" id="view-query" role="region" data-i18n-aria="ui.view.query.aria">
+        <h2 data-i18n="ui.view.query.h2">Query</h2>
+        <h3 class="section" data-i18n="ui.view.query.section.ai">AI</h3>
+        <label for="ai-message" data-i18n="ui.view.query.label.ai">Query (natural language)</label>
+        <textarea id="ai-message" rows="4"
+          data-i18n-placeholder="ui.view.query.placeholder.ai"
+          placeholder="e.g. People who work in Brno, and their cities (Enter = run, Shift+Enter = newline)"></textarea>
+        <label class="chk"><input type="checkbox" id="ai-auto" checked /> <span data-i18n="ui.view.query.auto">run immediately after creation</span></label>
+        <div class="row">
+          <button id="btn-ai" class="primary" title="Enter" data-i18n="ui.view.query.btn.ai">Create query</button>
+        </div>
+        <h3 class="section" data-i18n="ui.view.query.section.json">Query JSON</h3>
+        <label for="query-json" data-i18n="ui.view.query.label.json">Query JSON</label>
+        <textarea id="query-json" rows="10" spellcheck="false" data-i18n-title="ui.view.query.title.json" title="Ctrl+Enter = run"></textarea>
+        <div class="row">
+          <select id="label-select"></select>
+          <button id="btn-list" data-i18n="ui.view.query.btn.list">List nodes</button>
+        </div>
+        <div class="row">
+          <button id="btn-run" class="primary" title="Ctrl+Enter" data-i18n="ui.view.query.btn.run">Run</button>
+          <button id="btn-back" data-i18n="ui.view.query.btn.back"
+            data-i18n-title="ui.view.query.btn.back.title" data-i18n-aria="ui.view.query.btn.back.aria"
+            title="Reverts the graph to the state before the last step" aria-label="Revert to the previous graph state">Previous state</button>
+          <button id="btn-clear" data-i18n="ui.view.query.btn.clear">Clear graph</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-node" role="region" data-i18n-aria="ui.view.node.aria" hidden>
+        <div class="section" data-i18n="ui.view.node.section">Node</div>
+        <h2 id="detail-title" class="muted" data-i18n="ui.node.placeholder.title">Click a node in the graph…</h2>
+        <div id="detail-value"></div>
+        <h3 id="detail-edges-title" data-i18n="ui.node.placeholder.edges">No node selected yet</h3>
+        <div id="detail-edges" class="detail-edges"></div>
+        <div class="row">
+          <button id="btn-expand" class="primary" disabled data-i18n="ui.node.btn.expand">Expand selected connections</button>
+        </div>
+        <p class="hint" data-i18n="ui.node.hint">Double-click on a node = expand its whole neighborhood.
+        Click on a connection row = focus the neighbor; double-click on a row = add this node and connect it with an edge;
+        the button expands the checked rows (empty selection = nothing).
+        New nodes are added to the current graph (Previous state reverts to the previous graph).</p>
+        <button id="btn-to-query" class="back" data-i18n="ui.node.btn.back">← Back to query</button>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="status" role="status" aria-live="polite"></footer>
+
+  <script src="/ui/vis-network.min.js"></script>
+  <script src="/ui/app.js"></script>
+</body>
+</html>

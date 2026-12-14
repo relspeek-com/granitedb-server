@@ -1,0 +1,586 @@
+/* ==========================================================================
+   GraniteDB — graph viewer · modern flat design
+   Light flat look: white graph canvas = maximum contrast for the colored
+   nodes (PALETTE in app.js), no gradients, no shadows, only borders and surfaces.
+   ========================================================================== */
+
+/* ---- Design tokens ------------------------------------------------------- */
+:root {
+  /* Colors — text/UI */
+  --bg: #f2f4f7;            /* page background */
+  --surface: #ffffff;       /* cards, fields, graph */
+  --surface-2: #edf1f5;     /* bars, views, toolbar */
+  --border: #d5dbe3;        /* 1px borders */
+  --border-strong: #b6c0cd; /* focus / hover borders */
+
+  --text: #1c2330;          /* main text (14+:1 on white) */
+  --text-muted: #525b68;    /* secondary text (≥6:1 on surface) */
+  --text-on-primary: #ffffff;
+
+  /* Action color */
+  --primary: #1d4ed8;       /* buttons, links (7:1 on white) */
+  --primary-hover: #1e40af;
+
+  /* Status colors (AA on white) */
+  --success: #166534;
+  --danger: #b91c1c;
+  --success-soft: #e6f4ea;
+  --danger-soft: #fbe9e9;
+
+  /* Geometrie */
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-pill: 999px;
+  --border-w: 1px;
+
+  /* Spacing (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Typografie */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --fs-xs: 0.75rem;   /* 12px — no body text below this */
+  --fs-s: 0.8125rem;  /* 13px */
+  --fs-m: 0.9375rem;  /* 15px */
+  --fs-l: 1.0625rem;  /* 17px */
+  --fs-xl: 1.25rem;   /* 20px */
+  --leading: 1.45;
+
+  /* Interaction */
+  --focus-ring: 0 0 0 3px rgba(29, 78, 216, 0.75);
+  --t: 120ms ease;
+}
+
+/* ---- Dark tokens — [data-theme] on <html> (app.js) ------------------------
+   Contrasts: text/text-muted ≥4.5:1 on surface, primary ≥4.5:1 as text,
+   text-on-primary vs primary (buttons) ~7:1. */
+html[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #263449;
+  --border: #3d4c66;
+  --border-strong: #5a6f92;
+  --text: #e8edf4;
+  --text-muted: #a3aebf;
+  --text-on-primary: #0f172a;
+  --primary: #60a5fa;
+  --primary-hover: #3b82f6;
+  --success: #4ade80;
+  --danger: #f87171;
+  --success-soft: #1c3a2a;
+  --danger-soft: #3a1f22;
+  --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.75);
+}
+
+/* "Auto" mode: same dark tokens, but only when the OS requests it. */
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #263449;
+    --border: #3d4c66;
+    --border-strong: #5a6f92;
+    --text: #e8edf4;
+    --text-muted: #a3aebf;
+    --text-on-primary: #0f172a;
+    --primary: #60a5fa;
+    --primary-hover: #3b82f6;
+    --success: #4ade80;
+    --danger: #f87171;
+    --success-soft: #1c3a2a;
+    --danger-soft: #3a1f22;
+    --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.75);
+  }
+}
+
+/* ---- Reset / base --------------------------------------------------------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  font-size: var(--fs-m);
+  line-height: var(--leading);
+  color: var(--text);
+  background: var(--bg);
+}
+
+h1, h2, h3 { margin: 0; line-height: 1.3; }
+h2 { font-size: var(--fs-l); }
+h3 { font-size: var(--fs-m); }
+
+a { color: var(--primary); }
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-s);
+}
+
+/* ---- Header -------------------------------------------------------------- */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-5);
+  background: var(--surface);
+  border-bottom: var(--border-w) solid var(--border);
+}
+header h1 { font-size: var(--fs-l); font-weight: 650; letter-spacing: -0.01em; }
+
+/* Language switcher (CS|EN) */
+.lang {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-2);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-pill);
+}
+.lang-btn {
+  font: inherit;
+  font-size: var(--fs-s);
+  font-weight: 650;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-3);
+  cursor: pointer;
+  transition: background var(--t), color var(--t);
+}
+.lang-btn:hover { color: var(--text); }
+.lang-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 var(--border-w) var(--border);
+}
+
+/* Right side of the header: language + theme toggle side by side */
+.header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.theme-toggle {
+  font: inherit;
+  font-weight: 650;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 5px 2px; /* height matches .lang (28.85px): 16.9×1 + 2×5 + 2×1 = 28.9px; fixed width 29px, icon content 29-4-2 = 23px */
+  width: 29px; /* knob = height 28.9px (16.9 + 2×5 + 2×1), Δ≈0.1px; ≈ .lang group 28.85px; not em: em = 0 in this element due to font-size:0 */
+  text-align: center;
+  font-size: 0; /* only the ::before icon (text is a11y: aria-label, tooltip: title) */
+  cursor: pointer;
+  transition: background var(--t), color var(--t), border-color var(--t);
+}
+.theme-toggle:hover { color: var(--text); border-color: var(--border-strong); }
+
+/* Mode icon in CSS only (footer.ok::before convention); state = data-theme on the button (app.js) */
+.theme-toggle::before { content: "◐"; font-size: calc(var(--fs-s) * 1.3); line-height: 1; } /* icon ~16.9px (line-box 16.9px); .theme-toggle height matches .lang (see padding) */
+.theme-toggle[data-theme="light"]::before { content: "☀"; }
+.theme-toggle[data-theme="dark"]::before { content: "☾"; }
+
+/* ---- Layout -------------------------------------------------------------- */
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+#graph-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+}
+#graph { position: absolute; inset: 0 0 3rem 0; }
+#empty-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--fs-l);
+  pointer-events: none;
+}
+#toolbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-2);
+  border-top: var(--border-w) solid var(--border);
+}
+#filter {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--fs-s);
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color var(--t);
+}
+#filter:hover { border-color: var(--border-strong); }
+#filter::placeholder { color: var(--text-muted); }
+#counts { white-space: nowrap; font-size: var(--fs-s); }
+#subnav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+#subnav[hidden] { display: none; }
+#subgraph-select {
+  max-width: 22em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--fs-s);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color var(--t);
+}
+#subgraph-select:hover { border-color: var(--border-strong); }
+#sub-prev,
+#sub-next {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  line-height: 1;
+  font-size: 16px;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--t), border-color var(--t);
+}
+#sub-prev:hover,
+#sub-next:hover { border-color: var(--border-strong); }
+
+/* ---- Panel (right) -------------------------------------------------------- */
+#panel {
+  width: 400px;
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: var(--border-w) solid var(--border);
+  overflow-y: auto;
+}
+
+/* Views (query / node) */
+.view {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.view .back { margin-top: var(--space-2); width: 100%; }
+/* .back = existing secondary button styling; text var(--text) / surface
+   = 15.76:1 ✓ AA; focus ring from the global :focus-visible */
+.view label {
+  font-size: var(--fs-s);
+  font-weight: 650;
+  color: var(--text);
+}
+.view textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 3.2rem;
+  padding: var(--space-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color var(--t);
+}
+.view textarea:hover { border-color: var(--border-strong); }
+.view select {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--fs-s);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color var(--t);
+}
+.view select:hover { border-color: var(--border-strong); }
+
+.chk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-s);
+  font-weight: 400;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.chk input { width: 1rem; height: 1rem; accent-color: var(--primary); margin: 0; }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Buttons — flat, no shadows */
+button {
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--fs-s);
+  font-weight: 550;
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--t), border-color var(--t);
+}
+button:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-strong); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--text-on-primary);
+}
+button.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+/* Busy spinner — pure CSS (border + rotation), respects prefers-reduced-motion */
+@keyframes spin { to { transform: rotate(360deg); } }
+button.busy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+button.busy::after {
+  content: "";
+  width: 1em;
+  height: 1em;
+  flex: none;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+/* Helper texts */
+.muted { color: var(--text-muted); font-weight: 400; }
+.hint { font-size: var(--fs-xs); color: var(--text-muted); margin: 0; }
+.section {
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-top: var(--space-1);
+}
+
+#empty-msg .onboarding {
+  margin: 0 auto;
+  padding: 0 var(--space-2);
+  max-width: 46ch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-m);
+  text-align: left;
+}
+#empty-msg .onboarding li::marker { color: var(--primary); font-weight: 650; }
+
+/* Node detail */
+#detail-value pre {
+  background: #101623;
+  color: #e8edf4;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+#detail-value:empty { display: none; }
+
+/* Connection rows */
+.detail-edges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.edge-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-s);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background var(--t), border-color var(--t);
+}
+.edge-row:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.edge-row input { width: 1rem; height: 1rem; accent-color: var(--primary); margin: 0; flex: none; }
+.edge-row .dir {
+  width: 1.2rem;
+  flex: none;
+  text-align: center;
+  color: var(--primary);
+  font-weight: 700;
+}
+.edge-row .elabel { font-weight: 650; white-space: nowrap; }
+.edge-row .other {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.edge-row .count { color: var(--text-muted); white-space: nowrap; font-size: var(--fs-xs); }
+
+/* Legend — strip above the graph toolbar (#graph-wrap is position:relative) */
+.legend {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3.25rem;
+  max-height: 3.5rem;
+  overflow-y: auto;
+  border-top: var(--border-w) solid var(--border);
+  padding: var(--space-2) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-2);
+  background: var(--surface-2);
+}
+.legend .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 3px var(--space-3);
+}
+.legend .swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border-radius: 50%;
+  border: var(--border-w) solid rgba(16, 22, 35, 0.15);
+}
+
+/* ---- Status (footer) ------------------------------------------------------ */
+footer {
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--fs-s);
+  background: var(--surface);
+  border-top: var(--border-w) solid var(--border);
+  min-height: 2.4rem;
+  white-space: pre-wrap;
+  color: var(--text-muted);
+}
+footer.ok { color: var(--success); background: var(--success-soft); }
+footer.err { color: var(--danger); background: var(--danger-soft); }
+/* Status icons in CSS only (app.js writes textContent, so the icons are not clobbered) */
+footer.ok::before { content: "✓ "; }
+footer.err::before { content: "⚠ "; }
+footer.busy { color: var(--primary); }
+footer.busy::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: var(--space-2);
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: spin 0.8s linear infinite;
+}
+
+/* ---- Responsiveness ------------------------------------------------------- */
+@media (max-width: 900px) {
+  main { flex-direction: column; }
+
+  #graph-wrap {
+    flex: none;
+    height: 55vh;
+    min-height: 300px;
+  }
+
+  #panel {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+    border-left: none;
+    border-top: var(--border-w) solid var(--border);
+  }
+
+  header { padding: var(--space-3) var(--space-4); }
+  .view { padding: var(--space-4); }
+}
+
+@media (max-width: 480px) {
+  #toolbar { gap: var(--space-2); flex-wrap: nowrap; }
+  #toolbar .hint { display: none; }
+  #filter { max-width: none; }
+}
+
+/* Respect the OS reduce-motion setting */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after { transition: none !important; animation: none !important; }
+}
